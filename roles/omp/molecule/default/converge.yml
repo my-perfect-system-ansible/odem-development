@@ -1,0 +1,16 @@
+---
+# Minimal converge: invoke the role with default vars + a synthetic user
+# opted into exactly this role (the installer runs as that user via sudo).
+
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    user_catalog:
+      molecule_user:
+        user_roles:
+          development_omp: true
+    user_list:
+      - name: molecule_user
+  roles:
+    - role: odem.development.omp

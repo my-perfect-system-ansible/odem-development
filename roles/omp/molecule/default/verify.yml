@@ -1,0 +1,13 @@
+---
+# Lightweight verify for odem.development.omp: the omp binary exists in the
+# synthetic user's ~/.local/bin (the installer's landing spot).
+
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: omp binary exists per user
+      ansible.builtin.stat:
+        path: /home/molecule_user/.local/bin/omp
+      register: omp_bin
+      failed_when: not omp_bin.stat.exists

@@ -1,0 +1,5 @@
+---
+
+omp_installer_url: "https://omp.sh/install"
+omp_installer_path: /tmp/omp-install.sh
+omp_cli_bin: .local/bin/omp

@@ -1,0 +1,41 @@
+---
+- name: Resolve identity facts when missing
+  ansible.builtin.include_role:
+    name: odem.os.user
+    tasks_from: identity.yml
+    public: true
+  when: user_resolved is not defined or user_default_repo_dir_mps is not defined
+
+- name: Ensure per-user .local/bin directory exists
+  ansible.builtin.file:
+    path: "{{ entity.home }}/.local/bin"
+    state: directory
+    owner: "{{ entity.name }}"
+    group: "{{ entity.group | default(entity.name) }}"
+    mode: "0700"
+  loop: "{{ user_resolved }}"
+  loop_control:
+    loop_var: entity
+    label: "{{ entity.name }}"
+  when:
+    - entity.user_roles.development_omp | default(false)
+    - entity.state == 'present'
+
+- name: Download omp installer
+  ansible.builtin.get_url:
+    url: "{{ omp_installer_url }}"
+    dest: "{{ omp_installer_path }}"
+    mode: "0755"
+  become: true
+
+- name: Install omp coding agent per user
+  ansible.builtin.command:
+    cmd: sudo -u {{ entity.name }} /bin/bash {{ omp_installer_path }}
+    creates: "{{ entity.home }}/{{ omp_cli_bin }}"
+  loop: "{{ user_resolved }}"
+  loop_control:
+    loop_var: entity
+    label: "{{ entity.name }}"
+  when:
+    - entity.user_roles.development_omp | default(false)
+    - entity.state == 'present'
