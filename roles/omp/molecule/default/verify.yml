@@ -1,6 +1,7 @@
 ---
 # Lightweight verify for odem.development.omp: the omp binary exists in the
-# synthetic user's ~/.local/bin (the installer's landing spot).
+# synthetic user's ~/.local/bin (the installer's landing spot), and the
+# default plugin (ponytail) landed in the user's ~/.omp.
 
 - name: Verify
   hosts: all
@@ -11,3 +12,9 @@
         path: /home/molecule_user/.local/bin/omp
       register: omp_bin
       failed_when: not omp_bin.stat.exists
+
+    - name: default omp plugin installed per user
+      ansible.builtin.stat:
+        path: /home/molecule_user/.omp/plugins/installed_plugins.json
+      register: omp_plugins_manifest
+      failed_when: not omp_plugins_manifest.stat.exists

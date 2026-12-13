@@ -39,3 +39,40 @@
   when:
     - entity.user_roles.development_omp | default(false)
     - entity.state == 'present'
+
+- name: Collect users opted into omp plugin install
+  ansible.builtin.set_fact:
+    omp_plugin_users: >-
+      {{ user_resolved
+         | selectattr('state', 'equalto', 'present')
+         | selectattr('user_roles', 'defined')
+         | selectattr('user_roles.development_omp', 'defined')
+         | selectattr('user_roles.development_omp', 'equalto', true)
+         | list }}
+  when: omp_enable_plugins | bool
+
+- name: Register omp plugin marketplaces per user
+  ansible.builtin.command:
+    cmd: sudo -H -u {{ item.0.name }} {{ item.0.home }}/{{ omp_cli_bin }} plugin marketplace add {{ item.1 }}
+  loop: "{{ omp_plugin_users | default([]) | product(omp_plugin_marketplaces) }}"
+  loop_control:
+    label: "{{ item.0.name }}: {{ item.1 }}"
+  register: omp_marketplace_add
+  changed_when: omp_marketplace_add.rc == 0
+  failed_when:
+    - omp_marketplace_add.rc != 0
+    - "'already exists' not in omp_marketplace_add.stderr"
+  when: omp_enable_plugins | bool
+
+- name: Install omp plugins per user
+  ansible.builtin.command:
+    cmd: sudo -H -u {{ item.0.name }} {{ item.0.home }}/{{ omp_cli_bin }} plugin install {{ item.1 }}
+  loop: "{{ omp_plugin_users | default([]) | product(omp_plugins) }}"
+  loop_control:
+    label: "{{ item.0.name }}: {{ item.1 }}"
+  register: omp_plugin_install
+  changed_when: omp_plugin_install.rc == 0
+  failed_when:
+    - omp_plugin_install.rc != 0
+    - "'already installed' not in omp_plugin_install.stderr"
+  when: omp_enable_plugins | bool

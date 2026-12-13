@@ -17,3 +17,24 @@ argument_specs:
         required: false
         default: .local/bin/omp
         description: Home-relative path where the omp binary lands after install
+      omp_enable_plugins:
+        type: bool
+        required: false
+        default: true
+        description: >-
+          Register omp plugin marketplaces and install default omp plugins
+          per opted-in user after the omp binary lands
+      omp_plugin_marketplaces:
+        type: list
+        elements: str
+        required: false
+        default:
+          - DietrichGebert/ponytail
+        description: GitHub owner/repo plugin marketplaces to register per user
+      omp_plugins:
+        type: list
+        elements: str
+        required: false
+        default:
+          - ponytail@ponytail
+        description: plugin@marketplace ids to install per user

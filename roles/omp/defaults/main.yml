@@ -1,5 +1,15 @@
 ---
+# Feature toggles — naming pattern: omp_enable_<feature>
+omp_enable_plugins: true
 
+# Regular configuration
 omp_installer_url: "https://omp.sh/install"
 omp_installer_path: /tmp/omp-install.sh
 omp_cli_bin: .local/bin/omp
+
+# Registered per opted-in user after the omp binary lands:
+# github owner/repo marketplace refs, then plugin@marketplace install ids.
+omp_plugin_marketplaces:
+  - DietrichGebert/ponytail
+omp_plugins:
+  - ponytail@ponytail
