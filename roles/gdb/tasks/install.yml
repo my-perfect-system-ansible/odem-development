@@ -141,6 +141,33 @@
     label: "{{ item.key }}"
   when: gdb_enable_plugins | bool
 
+# The per-user kit run (configure.yml) patches the SHARED clones as the
+# opted-in user: peda six fix (lib/six.py), angelheap tracemalloc patch
+# (angelheap/angelheap.py), test binaries build (out/) — all need group
+# write in the root-owned checkouts (clones land 755 root:admin; every
+# opted-in user is in user_default_admin_group).
+- name: Allow admin-group writes on the shared plugin checkouts
+  ansible.builtin.command: chmod -R g+w {{ item.value.org }}/{{ item.key }}
+  args:
+    chdir: "{{ gdb_repo_base }}"
+  changed_when: false
+  become: true
+  loop: "{{ gdb_plugin_repos | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: gdb_enable_plugins | bool
+
+- name: Allow admin-group writes on the kit checkout
+  ansible.builtin.command: chmod -R g+w {{ gdb_repo_dest }}
+  changed_when: false
+  become: true
+
+- name: Allow admin-group writes on the gdbrpc checkout
+  ansible.builtin.command: chmod -R g+w {{ gdb_gdbrpc_repo_dest }}
+  changed_when: false
+  become: true
+  when: gdb_enable_gdbrpc | bool
+
 # Shared pwndbg venv — built by the ROLE (not pwndbg's setup.sh, which also
 # runs `dnf update` + devel packages): plain venv + pip uv + the two uv
 # sync calls setup.sh itself performs. Idempotent via creates-guards.
