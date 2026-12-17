@@ -230,14 +230,47 @@
 
 # Shared pwndbg venv — built by the ROLE (not pwndbg's setup.sh, which also
 # runs `dnf update` + devel packages): plain venv + pip uv + the two uv
-# sync calls setup.sh itself performs. Idempotent via creates-guards.
+# sync calls setup.sh itself performs. Venv create + uv install are
+# creates-guarded; the syncs are NOT (uv sync converges, ~seconds).
+# A pre-existing .venv may be tooled for a DIFFERENT Python (e.g. a manual
+# run's python3.13 venv, later `--upgrade`d to the role python's 3.15):
+# pwndbg's gdbinit.py globs `.venv/lib/*/site-packages` and uses the FIRST
+# match, so a stale python3.13 site-packages shadows the synced deps ->
+# ModuleNotFoundError capstone6pwndbg (2026-12-17 testvm). Drop the whole
+# .venv when its pyvenv.cfg version mismatches the role interpreter.
+- name: Probe pwndbg venv Python version
+  ansible.builtin.shell: |
+    [ -f {{ gdb_repo_base }}/pwndbg/pwndbg/.venv/pyvenv.cfg ] \
+      && grep -m1 '^version = ' {{ gdb_repo_base }}/pwndbg/pwndbg/.venv/pyvenv.cfg | cut -d' ' -f3 \
+      || echo none
+  register: gdb_pwndbg_venv_version
+  changed_when: false
+  when: gdb_enable_plugins | bool
+  become: true
+
+- name: Probe role venv Python version
+  ansible.builtin.command: "{{ gdb_pwndbg_venv_python }} --version"
+  register: gdb_pwndbg_role_python_version
+  changed_when: false
+  when: gdb_enable_plugins | bool
+  become: true
+
+- name: Drop version-mismatched pwndbg venv
+  ansible.builtin.file:
+    path: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv"
+    state: absent
+  when:
+    - gdb_enable_plugins | bool
+    - gdb_pwndbg_venv_version.stdout != 'none'
+    - gdb_pwndbg_venv_version.stdout != gdb_pwndbg_role_python_version.stdout.replace('Python ', '')
+  become: true
+
 - name: Create pwndbg venv
   ansible.builtin.command:
     argv:
       - "{{ gdb_pwndbg_venv_python }}"
       - -m
       - venv
-      - --upgrade
       - "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv"
   register: gdb_pwndbg_venv_create
   changed_when: gdb_pwndbg_venv_create.rc == 0
