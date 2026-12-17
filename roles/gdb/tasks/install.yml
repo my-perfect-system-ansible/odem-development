@@ -23,8 +23,11 @@
 # glibc debug symbols (full malloc/main_arena for pwngdb/angelheap) — the
 # Fedora counterpart of Debian's libc6-dbg. The package lives in the
 # SEPARATE debuginfo repo, which is disabled by default: enable it first.
+# dnf5 config-manager has no --enable: the subcommands are
+# addrepo/setopt/unsetopt/setvar/unsetvar. Best-effort: if setopt fails
+# (e.g. dnf4-only host), the glibc-debuginfo install below reports loudly.
 - name: Enable debuginfo repository (RedHat, best-effort)
-  ansible.builtin.command: dnf config-manager --enable '*debuginfo*'
+  ansible.builtin.command: dnf config-manager setopt fedora-debuginfo.enabled=1 fedora-updates-debuginfo.enabled=1
   when:
     - ansible_facts['os_family'] == 'RedHat'
     - gdb_enable_packages | bool
