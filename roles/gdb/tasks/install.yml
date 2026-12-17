@@ -42,7 +42,9 @@
 # matching debuginfo build exists, the task below warns loudly.
 - name: Install glibc-debuginfo matching the running glibc (RedHat)
   ansible.builtin.shell: |
-    evr="$(rpm -q --qf '%{evr}.%{arch}' glibc | head -1)"
+    # query with arch (glibc.x86_64): a bare `rpm -q glibc` prints one line
+    # per installed arch (x86_64 + i686 multiarch) and builds a broken spec
+    evr="$(rpm -q --qf '%{evr}' glibc.x86_64).x86_64"
     if ! dnf install -y "glibc-debuginfo-${evr}"; then
         exit 1
     fi
