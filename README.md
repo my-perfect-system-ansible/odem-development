@@ -6,8 +6,8 @@ Per-user development tooling — SDKs, CLIs, IDEs.
 
 - **namespace**: `odem`
 - **name**: `development`
-- **version**: `0.3.1`
-- **dependencies**: `odem.base`, `ansible.posix`
+- **version**: `0.3.7`
+- **dependencies**: `odem.os`, `ansible.posix`
 
 See [`galaxy.yml`](galaxy.yml) for the canonical values.
 
@@ -22,6 +22,9 @@ See [`galaxy.yml`](galaxy.yml) for the canonical values.
 | [`odem.development.latex`](roles/latex/README.md) | texlive-full install. |
 | [`odem.development.lmstudio`](roles/lmstudio/README.md) | LM Studio CLI + appimage + .desktop entry. |
 | [`odem.development.unity`](roles/unity/README.md) | Unity apt repo + signing key + UnityHub packages + conditional VS Code deb. |
+| [`odem.development.pi`](roles/pi/README.md) | Raspberry Pi Imager per user. |
+| [`odem.development.omp`](roles/omp/README.md) | omp (oh-my-pi) coding agent per user (`user_roles.development_omp`). |
+| [`odem.development.gdb`](roles/gdb/README.md) | gdb heap-debugging & RE kit per user — clones `mps-development-gdb` + peda/Pwngdb(angelheap)/gef/pwndbg into the common repo location, builds the shared venvs, wires the `~/.gdbinit` multiplexer + gdbrpc bootstrap (see the collection conventions for the role/ownership split). |
 
 ## Installation
 
