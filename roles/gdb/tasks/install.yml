@@ -26,8 +26,8 @@
 # dnf5 config-manager has no --enable: the subcommands are
 # addrepo/setopt/unsetopt/setvar/unsetvar. Best-effort: if setopt fails
 # (e.g. dnf4-only host), the glibc-debuginfo install below reports loudly.
-- name: Enable debuginfo repository (RedHat, best-effort)
-  ansible.builtin.command: dnf config-manager setopt fedora-debuginfo.enabled=1 fedora-updates-debuginfo.enabled=1
+- name: Enable debuginfo repositories (RedHat, best-effort)
+  ansible.builtin.command: dnf config-manager setopt fedora-debuginfo.enabled=1 updates-debuginfo.enabled=1
   when:
     - ansible_facts['os_family'] == 'RedHat'
     - gdb_enable_packages | bool
@@ -36,8 +36,16 @@
   failed_when: false
   become: true
 
-- name: Install glibc-debuginfo (RedHat)
-  ansible.builtin.command: dnf install -y glibc-debuginfo
+# Pin glibc-debuginfo to the RUNNING glibc's exact EVR — a "2.44" from a
+# different build (e.g. base -1 vs updates -3) does not match the build-id
+# and gdb resolves nothing. We never auto-update glibc itself: if no
+# matching debuginfo build exists, the task below warns loudly.
+- name: Install glibc-debuginfo matching the running glibc (RedHat)
+  ansible.builtin.shell: |
+    evr="$(rpm -q --qf '%{evr}.%{arch}' glibc | head -1)"
+    if ! dnf install -y "glibc-debuginfo-${evr}"; then
+        exit 1
+    fi
   when:
     - ansible_facts['os_family'] == 'RedHat'
     - gdb_enable_packages | bool
@@ -277,6 +285,22 @@
       - "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv"
   register: gdb_pwndbg_venv_create
   changed_when: gdb_pwndbg_venv_create.rc == 0
+  when: gdb_enable_plugins | bool
+  become: true
+
+# Fedora python3.15's venv creates `lib` AND `lib64` as REAL dirs
+# (purelib in lib/, platlib in lib64/) -- pip then splits the deps across
+# BOTH site-packages trees, and pwndbg's gdbinit globs
+# `.venv/lib/*/site-packages` (never lib64): capstone lands in lib64,
+# capstone6pwndbg in lib... either way something is invisible -> the
+# 2026-12-17 ModuleNotFoundError. Normalize to the classic layout
+# (lib64 -> lib symlink): one tree, glob-safe, import-safe.
+- name: Normalize pwndbg venv layout (lib64 symlink)
+  ansible.builtin.file:
+    src: lib
+    dest: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/lib64"
+    state: link
+    force: true
   when: gdb_enable_plugins | bool
   become: true
 
