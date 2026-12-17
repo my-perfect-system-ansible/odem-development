@@ -220,3 +220,33 @@
     recurse: true
   become: true
   when: gdb_enable_gdbrpc | bool
+
+# Shared gdbrpc venv — built by the ROLE as root (gdbrpc's own install.sh
+# skips its editable install when .venv/bin/gdbrpc exists: a per-user
+# `pip install -e .` cannot rewrite a root-owned venv/egg-info — EPERM,
+# the 2026-12-17 testvm failure). The per-user run then only writes
+# ~/.config/gdbrpc/*.
+- name: Create gdbrpc venv
+  ansible.builtin.command:
+    argv:
+      - "{{ gdb_gdbrpc_venv_python }}"
+      - -m
+      - venv
+      - "{{ gdb_gdbrpc_repo_dest }}/.venv"
+  args:
+    creates: "{{ gdb_gdbrpc_repo_dest }}/.venv/bin/pip"
+  when: gdb_enable_gdbrpc | bool
+  become: true
+
+- name: Install gdbrpc editable into the venv
+  ansible.builtin.command:
+    argv:
+      - "{{ gdb_gdbrpc_repo_dest }}/.venv/bin/pip"
+      - install
+      - -e
+      - .
+    chdir: "{{ gdb_gdbrpc_repo_dest }}"
+  args:
+    creates: "{{ gdb_gdbrpc_repo_dest }}/.venv/bin/gdbrpc"
+  when: gdb_enable_gdbrpc | bool
+  become: true

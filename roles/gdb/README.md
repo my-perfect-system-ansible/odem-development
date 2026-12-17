@@ -36,6 +36,7 @@ multiplexer's `# >>> gdbrpc >>>` block sources
 | `gdb_enable_gdbrpc` | `true` | clone some-random-tools/gdbrpc + run its install.sh per user, so the multiplexer's gdbrpc block sources `~/.config/gdbrpc/bootstrap.py` |
 | `gdb_repo_url` / `gdb_repo_dest` / `gdb_repo_version` | see defaults | our kit repo (clone under `user_default_repo_dir_mps`) |
 | `gdb_repo_base` | `/srv/repo/github` | plugin clone base — the common repo location, passed to the kit as `MPS_GDB_REPO_BASE` |
+| `gdb_gdbrpc_venv_python` | `python3` | interpreter building the shared gdbrpc `.venv` (as root, in install.yml — the per-user `install.sh` skips its editable install once `.venv/bin/gdbrpc` exists) |
 | `gdb_plugin_repos` | `{peda, Pwngdb, gef, pwndbg}` | plugin repos (name -> url + org), landed under `gdb_repo_base/<org>/<name>` |
 | `gdb_packages_debian` / `gdb_packages_fedora` | see defaults | per-family package lists |
 | `gdb_pwndbg_venv_python` | `python3` | interpreter building the shared pwndbg `.venv` |

@@ -83,6 +83,15 @@ argument_specs:
         required: false
         default: main
         description: Git ref (tag/branch) of the gdbrpc repo to clone
+      gdb_gdbrpc_venv_python:
+        type: str
+        required: false
+        default: python3
+        description: Interpreter that builds the shared gdbrpc .venv inside
+          the gdbrpc checkout (as root, in tasks/install.yml — a per-user
+          `pip install -e .` cannot rewrite a root-owned venv/egg-info,
+          and gdbrpc's install.sh skips the editable install once
+          .venv/bin/gdbrpc exists)
       gdb_plugin_repos:
         type: dict
         required: false

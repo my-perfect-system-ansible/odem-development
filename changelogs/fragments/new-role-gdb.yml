@@ -2,20 +2,30 @@
 # Fragment for the new odem.development.gdb role (2026-12-17).
 # Compiles into changelogs/changelog.yaml at release time.
 minor_changes:
-  - |
-    New role `odem.development.gdb` — installs the mps-development-gdb kit (moved
-    from `odem/heap-tools` to the my-perfect-system org): clones the kit + the
-    peda/Pwngdb(angelheap)/gef/pwndbg plugin repos into the common repo location
-    (`gdb_repo_base`, default `/srv/repo/github`), builds the shared pwndbg
-    `.venv` itself (plain venv + `pip install uv` + the two `uv sync` calls
-    `setup.sh` performs — pwndbg's own `setup.sh` would `dnf update` a playbook
-    host), then runs the kit `install.sh` per opted-in user: `~/.gdbinit`
-    multiplexer (`init-peda/pwngdb/pwndbg/gef`, `pwn`, `hook-run`), peda six fix,
-    angelheap glibc >= 2.41 tracemalloc patch, heapview/stackview auto-refresh
-    views, test binaries, plus optional gdbrpc (`gdb_enable_gdbrpc`, default true)
-    so the multiplexer's `# >>> gdbrpc >>>` block sources
+  - |-
+    New role `odem.development.gdb` — installs the mps-development-gdb kit
+    (moved from `odem/heap-tools` into the my-perfect-system org): clones the
+    kit + the peda/Pwngdb(angelheap)/gef/pwndbg plugin repos into the common
+    repo location (`gdb_repo_base`, default `/srv/repo/github`), builds the
+    shared pwndbg `.venv` itself (plain venv + `pip install uv` + the two
+    `uv sync` calls `setup.sh` performs — pwndbg's own `setup.sh` would
+    `dnf update` a playbook host), then runs the kit `install.sh` per
+    opted-in user: `~/.gdbinit` multiplexer (`init-peda/pwngdb/pwndbg/gef`,
+    `pwn`, `hook-run`), peda six fix, angelheap glibc >= 2.41 tracemalloc
+    patch, heapview/stackview auto-refresh views, test binaries, plus
+    optional gdbrpc (`gdb_enable_gdbrpc`, default true) so the
+    multiplexer's `# >>> gdbrpc >>>` block sources
     `~/.config/gdbrpc/bootstrap.py`. Toggles
-    `gdb_enable_{packages,plugins,heapview,stackview,testprograms,gdbrpc}` mirror
-    the kit's `MPS_GDB_ENABLE_*` env vars (packages always 0 in the passthrough —
-    the role owns system packages). Dual-platform molecule scenario (all toggles
-    off in converge — container-safe).
+    `gdb_enable_{packages,plugins,heapview,stackview,testprograms,gdbrpc}`
+    mirror the kit's `MPS_GDB_ENABLE_*` env vars (packages always 0 in the
+    passthrough — the role owns system packages). Dual-platform molecule
+    scenario (all toggles off in converge — container-safe).
+  - |-
+    Follow-up (same day): the role also builds the shared gdbrpc `.venv` as
+    root in `install.yml` (`gdb_gdbrpc_venv_python`), because gdbrpc's
+    `install.sh` runs `pip install -e .` inside its shared root-owned
+    checkout and a per-user run cannot rewrite another owner's
+    venv/egg-info (EPERM — the first live testvm run failed there).
+    gdbrpc upstream (some-random-tools/gdbrpc) now skips the editable
+    install once `.venv/bin/gdbrpc` exists; the per-user run only writes
+    `~/.config/gdbrpc/*`.

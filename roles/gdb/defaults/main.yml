@@ -47,6 +47,11 @@ gdb_gdbrpc_repo_url: https://github.com/some-random-tools/gdbrpc.git
 gdb_gdbrpc_repo_dest: "{{ user_default_repo_dir }}/some-random-tools/gdbrpc"
 gdb_gdbrpc_repo_version: main
 
+# Interpreter that builds the SHARED gdbrpc venv inside the gdbrpc checkout
+# (as root — see tasks/install.yml; gdbrpc's own per-user install.sh skips
+# its editable install once .venv/bin/gdbrpc exists).
+gdb_gdbrpc_venv_python: python3
+
 # Plugin repos (cloned under gdb_repo_base/<org>/<repo>).
 gdb_plugin_repos:
   peda:
