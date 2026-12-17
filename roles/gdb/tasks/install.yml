@@ -168,6 +168,41 @@
   become: true
   when: gdb_enable_gdbrpc | bool
 
+# System alias files (/etc deploys are ROOT's job under the role -- the
+# per-user kit run has no sudo; it counts a present alias file as PASS and
+# degrades to info otherwise).
+- name: Ensure /etc/bash_aliases.d exists
+  ansible.builtin.file:
+    path: /etc/bash_aliases.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: gdb_enable_heapview | bool or gdb_enable_stackview | bool
+
+- name: Deploy heapview alias file
+  ansible.builtin.copy:
+    src: "{{ gdb_repo_dest }}/heapview/.bashrc_alias_gdb"
+    dest: /etc/bash_aliases.d/.bashrc_alias_gdb
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  become: true
+  when: gdb_enable_heapview | bool
+
+- name: Deploy stackview alias file
+  ansible.builtin.copy:
+    src: "{{ gdb_repo_dest }}/stackview/.bashrc_alias_gdb_stack"
+    dest: /etc/bash_aliases.d/.bashrc_alias_gdb_stack
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  become: true
+  when: gdb_enable_stackview | bool
+
 # Shared pwndbg venv — built by the ROLE (not pwndbg's setup.sh, which also
 # runs `dnf update` + devel packages): plain venv + pip uv + the two uv
 # sync calls setup.sh itself performs. Idempotent via creates-guards.
