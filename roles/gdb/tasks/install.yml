@@ -21,9 +21,19 @@
   become: true
 
 # glibc debug symbols (full malloc/main_arena for pwngdb/angelheap) — the
-# Fedora counterpart of Debian's libc6-dbg. Separate debuginfo repo; the
-# kit degrades gracefully without it, so best-effort.
-- name: Install glibc-debuginfo (RedHat, best-effort)
+# Fedora counterpart of Debian's libc6-dbg. The package lives in the
+# SEPARATE debuginfo repo, which is disabled by default: enable it first.
+- name: Enable debuginfo repository (RedHat, best-effort)
+  ansible.builtin.command: dnf config-manager --enable '*debuginfo*'
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - gdb_enable_packages | bool
+  register: gdb_debuginfo_repo
+  changed_when: gdb_debuginfo_repo.rc == 0
+  failed_when: false
+  become: true
+
+- name: Install glibc-debuginfo (RedHat)
   ansible.builtin.command: dnf install -y glibc-debuginfo
   when:
     - ansible_facts['os_family'] == 'RedHat'
@@ -34,6 +44,21 @@
     - "'Nothing to do' not in dnf_install_gdb_debuginfo.stdout | default('')"
   failed_when: false
   become: true
+
+# pwngdb/angelheap parse main_arena/malloc_state from the libc debug
+# symbols — without glibc-debuginfo every heap check dies with
+# "No struct type named malloc_state". Loudly WARN, do not fail.
+- name: Report glibc-debuginfo installation state (RedHat)
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: glibc-debuginfo not installed ({{ dnf_install_gdb_debuginfo.rc | default(1) }}) —
+      pwngdb heapinfo/parseheap/tracemalloc will fail with
+      'No struct type named malloc_state'. Enable a matching debuginfo repo and retry.
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - gdb_enable_packages | bool
+    - dnf_install_gdb_debuginfo.rc is defined
+    - dnf_install_gdb_debuginfo.rc != 0
 
 - name: Ensure plugin repo base directory exists
   ansible.builtin.file:
@@ -230,6 +255,11 @@
   when: gdb_enable_plugins | bool
   become: true
 
+# NO creates-guards on the sync calls: a stale .venv (built by an earlier
+# manual run of the kit) satisfies `.venv/bin/pwndbg` exists and would skip
+# the sync forever -- the 2026-12-17 testvm failure where the venv lacked
+# capstone6pwndbg. uv sync converges itself (incremental, ~seconds) and
+# runs as root over the shared clone every role run.
 - name: Sync pwndbg dependencies (build group)
   ansible.builtin.command:
     argv:
@@ -239,8 +269,7 @@
       - --group
       - build
     chdir: "{{ gdb_repo_base }}/pwndbg/pwndbg"
-  args:
-    creates: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/pwndbg"
+  changed_when: false
   when: gdb_enable_plugins | bool
   become: true
 
@@ -252,8 +281,7 @@
       - --no-build-isolation-package
       - pwndbg
     chdir: "{{ gdb_repo_base }}/pwndbg/pwndbg"
-  args:
-    creates: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/pwndbg"
+  changed_when: false
   when: gdb_enable_plugins | bool
   become: true
 
