@@ -1,0 +1,135 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy the mps-development-gdb heap-debugging kit per user
+    options:
+      gdb_enable_packages:
+        type: bool
+        required: false
+        default: true
+        description: Install the gdb runtime + toolchain + libc debug symbols
+          system-wide (gdb git python3 gcc [libc6-dbg|glibc-debuginfo] six tmux);
+          the kit's own package step is always skipped by the role (it would
+          sudo inside sudo -u and prompt)
+      gdb_enable_plugins:
+        type: bool
+        required: false
+        default: true
+        description: Clone peda/Pwngdb(angelheap)/gef/pwndbg into the common
+          repo location (gdb_repo_base), build the shared pwndbg venv, and run
+          the kit's gdb-plugins installer per opted-in user (six fix, angelheap
+          glibc>=2.41 tracemalloc patch, ~/.gdbinit multiplexer with init-* and
+          `pwn` defines) — container scenarios set false (no network venv)
+      gdb_enable_heapview:
+        type: bool
+        required: false
+        default: true
+        description: Run the kit's heapview feature per opted-in user
+          (auto-refresh heap views, one tmux pane per view)
+      gdb_enable_stackview:
+        type: bool
+        required: false
+        default: true
+        description: Run the kit's stackview feature per opted-in user
+          (auto-refresh stack views, one tmux pane per view)
+      gdb_enable_testprograms:
+        type: bool
+        required: false
+        default: true
+        description: Build the kit's heap test binaries (heaptest, dblfree,
+          gods) into the kit checkout's gitignored out/
+      gdb_enable_gdbrpc:
+        type: bool
+        required: false
+        default: true
+        description: Clone some-random-tools/gdbrpc and run its install.sh per
+          opted-in user, so ~/.config/gdbrpc/bootstrap.py exists and the
+          ~/.gdbinit multiplexer's `# >>> gdbrpc >>>` block sources it
+      gdb_repo_url:
+        type: str
+        required: false
+        default: https://github.com/my-perfect-system/mps-development-gdb.git
+        description: Git URL of our gdb kit repo
+      gdb_repo_dest:
+        type: str
+        required: false
+        default: /srv/repo/github/my-perfect-system/mps/mps-development-gdb
+        description: Clone destination of the kit repo (see defaults/main.yml)
+      gdb_repo_version:
+        type: str
+        required: false
+        default: main
+        description: Git ref (tag/branch) of the kit repo to clone
+      gdb_repo_base:
+        type: str
+        required: false
+        default: /srv/repo/github
+        description: Plugin clone base — the common repo location shared per
+          host (peda under longld/, Pwngdb under scwuaptx/, gef under hugsy/,
+          pwndbg under pwndbg/); passed to the kit as MPS_GDB_REPO_BASE
+      gdb_gdbrpc_repo_url:
+        type: str
+        required: false
+        default: https://github.com/some-random-tools/gdbrpc.git
+        description: Git URL of the gdbrpc repo (dependency of the .gdbinit
+          multiplexer's gdbrpc block)
+      gdb_gdbrpc_repo_dest:
+        type: str
+        required: false
+        default: /srv/repo/github/some-random-tools/gdbrpc
+        description: Clone destination of the gdbrpc repo
+      gdb_gdbrpc_repo_version:
+        type: str
+        required: false
+        default: main
+        description: Git ref (tag/branch) of the gdbrpc repo to clone
+      gdb_plugin_repos:
+        type: dict
+        required: false
+        default:
+          peda:
+            url: https://github.com/longld/peda.git
+            org: longld
+          Pwngdb:
+            url: https://github.com/scwuaptx/Pwngdb.git
+            org: scwuaptx
+          gef:
+            url: https://github.com/hugsy/gef.git
+            org: hugsy
+          pwndbg:
+            url: https://github.com/pwndbg/pwndbg.git
+            org: pwndbg
+        description: Plugin repositories to clone (name -> url + org), landed
+          under gdb_repo_base/<org>/<name>
+      gdb_packages_debian:
+        type: list
+        required: false
+        default:
+          - gdb
+          - git
+          - python3
+          - python3-venv
+          - python3-pip
+          - gcc
+          - libc6-dbg
+          - python3-six
+          - tmux
+        description: Debian package list for the kit
+      gdb_packages_fedora:
+        type: list
+        required: false
+        default:
+          - gdb
+          - git
+          - python3
+          - python3-pip
+          - gcc
+          - python3-six
+          - tmux
+        description: Fedora package list for the kit (dnf CLI)
+      gdb_pwndbg_venv_python:
+        type: str
+        required: false
+        default: python3
+        description: Interpreter that builds the shared pwndbg .venv inside
+          the pwndbg clone

@@ -1,0 +1,91 @@
+---
+# Canonical ecosystem globals — exposed per play by the lazy identity guard
+# (odem.os.user defaults via include_role public: true); mirrored here so
+# argument-spec validation can render the templated defaults below before
+# the guard runs. Keep in sync with odem-os/roles/user/defaults/main.yml;
+# inventory overrides still win.
+user_default_repo_dir: /srv/repo/github
+user_default_repo_dir_mps: /srv/repo/github/my-perfect-system/mps
+user_default_admin_group: admin
+
+# Feature toggles — naming pattern: gdb_enable_<feature>
+# packages: role installs gdb/git/gcc/six/tmux + libc debug symbols per family
+gdb_enable_packages: true
+# plugins: clone peda/Pwngdb/gef/pwndbg into the common repo location, build
+# the shared pwndbg venv, run the kit's gdb-plugins installer (six fix,
+# angelheap patch, ~/.gdbinit multiplexer) — passed to the kit as
+# MPS_GDB_ENABLE_PLUGINS
+gdb_enable_plugins: true
+# heapview / stackview / testprograms: pass through to the kit installers
+# (MPS_GDB_ENABLE_HEAPVIEW/STACKVIEW/TESTPROGRAMS)
+gdb_enable_heapview: true
+gdb_enable_stackview: true
+gdb_enable_testprograms: true
+# gdbrpc: clone some-random-tools/gdbrpc + run its install.sh per opted-in
+# user, so ~/.config/gdbrpc/bootstrap.py exists and the ~/.gdbinit
+# multiplexer's `# >>> gdbrpc >>>` block sources it
+gdb_enable_gdbrpc: true
+
+# Regular configuration
+
+# Our kit repo (mps-development-gdb): per-feature installers + Makefile —
+# plugin clones, peda six fix, angelheap glibc>=2.41 tracemalloc patch,
+# ~/.gdbinit multiplexer with init-* defines + `pwn` combo, heapview/
+# stackview auto-refresh views, heap test binaries (out/, gitignored).
+gdb_repo_url: https://github.com/my-perfect-system/mps-development-gdb.git
+gdb_repo_dest: "{{ user_default_repo_dir_mps }}/mps-development-gdb"
+gdb_repo_version: main
+
+# Plugin clone base — the COMMON repo location (one clone per host,
+# root-owned, shared by every user; the kit's ~/.gdbinit source lines and
+# its own installer default MPS_GDB_REPO_BASE use the same root).
+gdb_repo_base: "{{ user_default_repo_dir }}"
+
+# gdbrpc — the .gdbinit multiplexer sources ~/.config/gdbrpc/bootstrap.py
+# ONLY when gdbrpc is installed (see gdb_enable_gdbrpc).
+gdb_gdbrpc_repo_url: https://github.com/some-random-tools/gdbrpc.git
+gdb_gdbrpc_repo_dest: "{{ user_default_repo_dir }}/some-random-tools/gdbrpc"
+gdb_gdbrpc_repo_version: main
+
+# Plugin repos (cloned under gdb_repo_base/<org>/<repo>).
+gdb_plugin_repos:
+  peda:
+    url: https://github.com/longld/peda.git
+    org: longld
+  Pwngdb:
+    url: https://github.com/scwuaptx/Pwngdb.git
+    org: scwuaptx
+  gef:
+    url: https://github.com/hugsy/gef.git
+    org: hugsy
+  pwndbg:
+    url: https://github.com/pwndbg/pwndbg.git
+    org: pwndbg
+
+# OS packages (the kit's own install-{debian,fedora}.sh is skipped by the
+# role — MPS_GDB_ENABLE_PACKAGES=0 — because the role installs these).
+gdb_packages_debian:
+  - gdb
+  - git
+  - python3
+  - python3-venv
+  - python3-pip
+  - gcc
+  - libc6-dbg
+  - python3-six
+  - tmux
+gdb_packages_fedora:
+  - gdb
+  - git
+  - python3
+  - python3-pip
+  - gcc
+  - python3-six
+  - tmux
+
+# pwndbg venv — built by the ROLE inside the shared clone (pwndbg's own
+# setup.sh pulls a full `dnf update`+devel packages along, which a playbook
+# must not do; the venv steps are exactly setup.sh's own venv flow:
+# python -m venv, pip install uv, uv sync --group build,
+# uv sync --no-build-isolation-package pwndbg).
+gdb_pwndbg_venv_python: python3

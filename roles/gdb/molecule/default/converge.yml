@@ -1,0 +1,24 @@
+---
+# Minimal converge: invoke the role with all feature toggles off — the
+# container-safe path (no package installs, no network clones/venv, no gdb
+# run). The kit repo clone + the all-off installer passthrough still
+# exercise the lazy identity guard and the per-user installer invocation.
+
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    gdb_enable_packages: false
+    gdb_enable_plugins: false
+    gdb_enable_heapview: false
+    gdb_enable_stackview: false
+    gdb_enable_testprograms: false
+    gdb_enable_gdbrpc: false
+    user_catalog:
+      molecule_user:
+        user_roles:
+          development_gdb: true
+    user_list:
+      - name: molecule_user
+  roles:
+    - role: odem.development.gdb

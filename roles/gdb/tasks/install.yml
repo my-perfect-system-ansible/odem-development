@@ -1,0 +1,222 @@
+---
+# System-level: packages per family + repo clones into the common repo
+# location (root-owned, shared per host) + the shared pwndbg venv.
+
+- name: Install gdb kit packages (Debian)
+  ansible.builtin.package:
+    name: "{{ gdb_packages_debian }}"
+    state: present
+  become: true
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - gdb_enable_packages | bool
+
+- name: Install gdb kit packages (RedHat via dnf CLI)
+  ansible.builtin.command: dnf install -y {{ gdb_packages_fedora | join(' ') }}
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - gdb_enable_packages | bool
+  register: dnf_install_gdb
+  changed_when: "'Nothing to do' not in dnf_install_gdb.stdout"
+  become: true
+
+# glibc debug symbols (full malloc/main_arena for pwngdb/angelheap) — the
+# Fedora counterpart of Debian's libc6-dbg. Separate debuginfo repo; the
+# kit degrades gracefully without it, so best-effort.
+- name: Install glibc-debuginfo (RedHat, best-effort)
+  ansible.builtin.command: dnf install -y glibc-debuginfo
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - gdb_enable_packages | bool
+  register: dnf_install_gdb_debuginfo
+  changed_when:
+    - dnf_install_gdb_debuginfo.rc == 0
+    - "'Nothing to do' not in dnf_install_gdb_debuginfo.stdout | default('')"
+  failed_when: false
+  become: true
+
+- name: Ensure plugin repo base directory exists
+  ansible.builtin.file:
+    path: "{{ gdb_repo_base }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: gdb_enable_plugins | bool
+
+- name: Ensure gdbrpc repo base directory exists
+  ansible.builtin.file:
+    path: "{{ gdb_gdbrpc_repo_dest | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: gdb_enable_gdbrpc | bool
+
+- name: Check if mps-development-gdb directory exists
+  ansible.builtin.stat:
+    path: "{{ gdb_repo_dest }}"
+  register: gdb_repo_dir
+
+- name: Check if mps-development-gdb is a Git repository
+  ansible.builtin.stat:
+    path: "{{ gdb_repo_dest }}/.git"
+  register: gdb_git_dir
+  when: gdb_repo_dir.stat.exists
+
+- name: Clone mps-development-gdb repository
+  ansible.builtin.git:
+    repo: "{{ gdb_repo_url }}"
+    dest: "{{ gdb_repo_dest }}"
+    version: "{{ gdb_repo_version }}"
+    force: true
+  become: true
+  when: not gdb_repo_dir.stat.exists
+
+- name: Pull mps-development-gdb repository
+  ansible.builtin.git:
+    repo: "{{ gdb_repo_url }}"
+    dest: "{{ gdb_repo_dest }}"
+    version: "{{ gdb_repo_version }}"
+    force: true
+    update: true
+  become: true
+  when:
+    - gdb_repo_dir.stat.exists
+    - gdb_git_dir.stat.exists
+
+- name: Ensure permissions on mps-development-gdb checkout
+  ansible.builtin.file:
+    path: "{{ gdb_repo_dest }}"
+    state: directory
+    owner: root
+    group: "{{ user_default_admin_group }}"
+    recurse: true
+  become: true
+
+- name: Set setgid bit on mps-development-gdb checkout
+  ansible.builtin.file:
+    path: "{{ gdb_repo_dest }}"
+    state: directory
+    mode: "2775"
+  become: true
+
+- name: Clone or pull plugin repositories
+  ansible.builtin.git:
+    repo: "{{ item.value.url }}"
+    dest: "{{ gdb_repo_base }}/{{ item.value.org }}/{{ item.key }}"
+    version: HEAD
+    force: true
+    update: true
+  become: true
+  loop: "{{ gdb_plugin_repos | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: gdb_plugin_clones
+  when: gdb_enable_plugins | bool
+
+- name: Ensure permissions on plugin repositories
+  ansible.builtin.file:
+    path: "{{ gdb_repo_base }}/{{ item.value.org }}/{{ item.key }}"
+    state: directory
+    owner: root
+    group: "{{ user_default_admin_group }}"
+    recurse: true
+  become: true
+  loop: "{{ gdb_plugin_repos | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: gdb_enable_plugins | bool
+
+- name: Set setgid bit on plugin repositories
+  ansible.builtin.file:
+    path: "{{ gdb_repo_base }}/{{ item.value.org }}/{{ item.key }}"
+    state: directory
+    mode: "2775"
+  become: true
+  loop: "{{ gdb_plugin_repos | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: gdb_enable_plugins | bool
+
+# Shared pwndbg venv — built by the ROLE (not pwndbg's setup.sh, which also
+# runs `dnf update` + devel packages): plain venv + pip uv + the two uv
+# sync calls setup.sh itself performs. Idempotent via creates-guards.
+- name: Create pwndbg venv
+  ansible.builtin.command:
+    argv:
+      - "{{ gdb_pwndbg_venv_python }}"
+      - -m
+      - venv
+      - --upgrade
+      - "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv"
+  register: gdb_pwndbg_venv_create
+  changed_when: gdb_pwndbg_venv_create.rc == 0
+  when: gdb_enable_plugins | bool
+  become: true
+
+- name: Install uv into pwndbg venv
+  ansible.builtin.command:
+    argv:
+      - "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/pip"
+      - install
+      - uv
+  args:
+    creates: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/uv"
+  when: gdb_enable_plugins | bool
+  become: true
+
+- name: Sync pwndbg dependencies (build group)
+  ansible.builtin.command:
+    argv:
+      - "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/uv"
+      - sync
+      - --no-install-project
+      - --group
+      - build
+    chdir: "{{ gdb_repo_base }}/pwndbg/pwndbg"
+  args:
+    creates: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/pwndbg"
+  when: gdb_enable_plugins | bool
+  become: true
+
+- name: Sync pwndbg itself into the venv
+  ansible.builtin.command:
+    argv:
+      - "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/uv"
+      - sync
+      - --no-build-isolation-package
+      - pwndbg
+    chdir: "{{ gdb_repo_base }}/pwndbg/pwndbg"
+  args:
+    creates: "{{ gdb_repo_base }}/pwndbg/pwndbg/.venv/bin/pwndbg"
+  when: gdb_enable_plugins | bool
+  become: true
+
+- name: Check if gdbrpc repository exists
+  ansible.builtin.stat:
+    path: "{{ gdb_gdbrpc_repo_dest }}"
+  register: gdb_gdbrpc_repo_dir
+  when: gdb_enable_gdbrpc | bool
+
+- name: Clone or pull gdbrpc repository
+  ansible.builtin.git:
+    repo: "{{ gdb_gdbrpc_repo_url }}"
+    dest: "{{ gdb_gdbrpc_repo_dest }}"
+    version: "{{ gdb_gdbrpc_repo_version }}"
+    force: true
+    update: true
+  become: true
+  when: gdb_enable_gdbrpc | bool
+
+- name: Ensure permissions on gdbrpc repository
+  ansible.builtin.file:
+    path: "{{ gdb_gdbrpc_repo_dest }}"
+    state: directory
+    owner: root
+    group: "{{ user_default_admin_group }}"
+    recurse: true
+  become: true
+  when: gdb_enable_gdbrpc | bool

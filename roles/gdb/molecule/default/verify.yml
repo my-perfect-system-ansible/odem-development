@@ -1,0 +1,20 @@
+---
+# Lightweight verify for odem.development.gdb (all-off converge): the kit
+# repo is cloned into the common mps repo dir and the per-user .gdbinit was
+# NOT wired (all features skipped — the kit installer ran all-off).
+
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: mps-development-gdb repo is cloned
+      ansible.builtin.stat:
+        path: /srv/repo/github/my-perfect-system/mps/mps-development-gdb
+      register: gdb_repo
+      failed_when: not gdb_repo.stat.exists
+
+    - name: Kit installer ran all-off (no .gdbinit multiplexer wiring)
+      ansible.builtin.stat:
+        path: /home/molecule_user/.gdbinit
+      register: gdb_gdbinit
+      failed_when: gdb_gdbinit.stat.exists

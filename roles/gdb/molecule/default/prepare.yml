@@ -1,0 +1,19 @@
+---
+# Container prepare: the synthetic molecule_user (opted into exactly this
+# role) is NOT an account-management role product — the identity guard does
+# not create it. Idempotent.
+
+- name: Prepare
+  hosts: all
+  become: true
+  tasks:
+    - name: Ensure admin group exists (user_default_admin_group default)
+      ansible.builtin.group:
+        name: admin
+        state: present
+
+    - name: Ensure molecule_user exists
+      ansible.builtin.user:
+        name: molecule_user
+        state: present
+        create_home: true

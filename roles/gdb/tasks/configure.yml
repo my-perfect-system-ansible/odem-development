@@ -1,0 +1,48 @@
+---
+# Per-user: run the kit's install.sh (wires ~/.gdbinit multiplexer + views,
+# applies the peda six fix + angelheap patch into the SHARED clones —
+# group-writable via the admin-group 2775 perms set in install.yml) and the
+# gdbrpc installer (~/.config/gdbrpc/bootstrap.py — sourced by the
+# multiplexer's `# >>> gdbrpc >>>` block only when present).
+#
+# MPS_GDB_ENABLE_PACKAGES is always 0 here: the ROLE owns system packages
+# (install.yml) — the kit's own apt/dnf path would run sudo inside sudo -u
+# and prompt.
+
+- name: Run mps-development-gdb installer per user
+  ansible.builtin.command:
+    cmd: >-
+      sudo -u {{ entity.name }} /bin/bash -c
+      'HOME={{ entity.home }}
+      MPS_GDB_ENABLE_PACKAGES=0
+      MPS_GDB_ENABLE_PLUGINS={{ "1" if gdb_enable_plugins | bool else "0" }}
+      MPS_GDB_ENABLE_HEAPVIEW={{ "1" if gdb_enable_heapview | bool else "0" }}
+      MPS_GDB_ENABLE_STACKVIEW={{ "1" if gdb_enable_stackview | bool else "0" }}
+      MPS_GDB_ENABLE_TESTPROGRAMS={{ "1" if gdb_enable_testprograms | bool else "0" }}
+      MPS_GDB_REPO_BASE={{ gdb_repo_base }}
+      {{ gdb_repo_dest }}/install.sh'
+  register: gdb_kit_install
+  changed_when: true
+  loop: "{{ user_resolved }}"
+  loop_control:
+    loop_var: entity
+    label: "{{ entity.name }}"
+  when:
+    - entity.user_roles.development_gdb | default(false)
+    - entity.state == 'present'
+
+- name: Run gdbrpc installer per user
+  ansible.builtin.command:
+    cmd: >-
+      sudo -u {{ entity.name }} /bin/bash -c
+      'HOME={{ entity.home }} {{ gdb_gdbrpc_repo_dest }}/install.sh'
+  register: gdb_gdbrpc_install
+  changed_when: true
+  loop: "{{ user_resolved }}"
+  loop_control:
+    loop_var: entity
+    label: "{{ entity.name }}"
+  when:
+    - entity.user_roles.development_gdb | default(false)
+    - entity.state == 'present'
+    - gdb_enable_gdbrpc | bool
